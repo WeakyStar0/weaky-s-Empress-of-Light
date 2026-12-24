@@ -147,6 +147,9 @@ public final class DevTest {
             String mode = String.valueOf(field(e, "mode"));
             String attack = String.valueOf(field(e, "attack"));
             MODES.add(mode);
+            if (Boolean.TRUE.equals(field(e, "secondDash")) && e.getVisual() == EmpressOfLight.VISUAL_DASH) {
+                MODES.add("SECOND_DASH");
+            }
             VISUALS.add(String.valueOf(e.getVisual()));
             if ("ATTACK".equals(mode)) {
                 String key = (e.isPhaseTwo() ? "P2:" : "P1:") + attack;
@@ -170,7 +173,7 @@ public final class DevTest {
         if (id.startsWith(TheEmpress.MODID)) {
             SPAWNED.merge(id, 1, Integer::sum);
         }
-        if (event.getEntity() instanceof com.weakystar.theempress.entity.projectile.EtherealLance lance && lance.getTelegraph() == 15) {
+        if (event.getEntity() instanceof com.weakystar.theempress.entity.projectile.EtherealLance lance && lance.getTelegraph() == 12) {
             leashLances++;
         }
     }
