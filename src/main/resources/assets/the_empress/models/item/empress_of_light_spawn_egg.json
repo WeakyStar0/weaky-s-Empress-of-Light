@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "the_empress:item/empress_of_light_spawn_egg"
+  }
+}
