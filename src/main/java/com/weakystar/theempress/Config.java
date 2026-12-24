@@ -23,6 +23,9 @@ public class Config {
     public static final ModConfigSpec.DoubleValue LEAVE_DISTANCE;
     public static final ModConfigSpec.DoubleValue LEAVE_SECONDS;
 
+    public static final ModConfigSpec.BooleanValue LEASH;
+    public static final ModConfigSpec.DoubleValue LEASH_RADIUS;
+
     public static final ModConfigSpec.BooleanValue TERRAPRISMA_ALWAYS;
     public static final ModConfigSpec.BooleanValue FAE_FLAYER;
 
@@ -74,6 +77,13 @@ public class Config {
                 .defineInRange("leaveDistance", 96.0, 16.0, 512.0);
         LEAVE_SECONDS = b.comment("...for this long, or when every player is dead.")
                 .defineInRange("leaveSeconds", 10.0, 0.0, 600.0);
+        b.pop();
+
+        b.comment("Players fighting her who fly too far away get lance walls in front of them, aimed back at them.",
+                "Nobody is trapped: you can still push through and escape.").push("leash");
+        LEASH = b.define("enabled", true);
+        LEASH_RADIUS = b.comment("Distance from her (blocks) where the lance walls start.")
+                .defineInRange("radius", 32.0, 8.0, 256.0);
         b.pop();
 
         b.comment("Only used when Confluence is installed.").push("confluence");

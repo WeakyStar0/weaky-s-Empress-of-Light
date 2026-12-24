@@ -15,14 +15,14 @@ import java.util.Deque;
 
 /** Flies out, slows down, then homes in on its target. Tracking is loose on purpose: sharp turns dodge it. */
 public class PrismaticBolt extends EmpressProjectile {
-    private static final double HOMING_SPEED = 0.8;
-    private static final double TURN = 0.06;
     private static final double SLOWDOWN = 0.88;
     private static final double RADIUS = 0.3;
 
     private Vec3 velocity = Vec3.ZERO;
     private int homingDelay = 15;
     private int targetId = -1;
+    private double homingSpeed = 0.8;
+    private double turn = 0.06;
 
     /** Client only: recent positions for the trail. */
     public final Deque<Vec3> trail = new ArrayDeque<>();
@@ -31,7 +31,10 @@ public class PrismaticBolt extends EmpressProjectile {
         super(type, level);
     }
 
-    public void launch(Vec3 velocity, int homingDelay, Entity target) {
+    /** turn is how much of the gap to the wanted velocity it closes each tick (0..1). */
+    public void launch(Vec3 velocity, int homingDelay, Entity target, double homingSpeed, double turn) {
+        this.homingSpeed = homingSpeed;
+        this.turn = turn;
         this.velocity = velocity;
         this.homingDelay = homingDelay;
         this.targetId = target.getId();
@@ -48,8 +51,8 @@ public class PrismaticBolt extends EmpressProjectile {
         } else if (level().getEntity(targetId) instanceof Player target && target.isAlive()) {
             Vec3 aim = target.position().add(0, target.getBbHeight() * 0.55, 0).subtract(position());
             if (aim.lengthSqr() > 1.0E-4) {
-                Vec3 desired = aim.normalize().scale(HOMING_SPEED);
-                velocity = velocity.add(desired.subtract(velocity).scale(TURN));
+                Vec3 desired = aim.normalize().scale(homingSpeed);
+                velocity = velocity.add(desired.subtract(velocity).scale(turn));
             }
         }
         setPos(position().add(velocity));
@@ -78,6 +81,8 @@ public class PrismaticBolt extends EmpressProjectile {
         writeVec(buf, velocity);
         buf.writeVarInt(homingDelay);
         buf.writeVarInt(targetId);
+        buf.writeDouble(homingSpeed);
+        buf.writeDouble(turn);
     }
 
     @Override
@@ -85,5 +90,7 @@ public class PrismaticBolt extends EmpressProjectile {
         velocity = readVec(buf);
         homingDelay = buf.readVarInt();
         targetId = buf.readVarInt();
+        homingSpeed = buf.readDouble();
+        turn = buf.readDouble();
     }
 }

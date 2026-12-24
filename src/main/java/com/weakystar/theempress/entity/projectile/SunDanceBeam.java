@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** One huge light beam coming out of her, slowly turning clockwise (seen from above). */
+/** One huge light beam coming out of her, slowly turning around in its own (often tilted) plane. */
 public class SunDanceBeam extends EmpressProjectile {
     public static final double LENGTH = 36.0;
     /** Widest point of the beam, matching the texture's proportions. */
@@ -20,26 +20,30 @@ public class SunDanceBeam extends EmpressProjectile {
     private static final int GROW = 8;
     private static final double HIT_SCALE = 0.8;
 
+    private Vec3 u = new Vec3(1, 0, 0);
+    private Vec3 v = new Vec3(0, 0, 1);
     private float startAngle;
     private float turnSpeed;
-    private float tilt;
 
     public SunDanceBeam(EntityType<?> type, Level level) {
         super(type, level);
     }
 
-    /** Angles in radians. Angle 0 points east, growing angles turn clockwise seen from above. */
-    public void launch(float startAngle, float turnSpeed, float tilt, int life) {
+    /**
+     * The beam turns in the plane of u and v (unit vectors at right angles), from u towards v.
+     * Angles in radians.
+     */
+    public void launch(Vec3 u, Vec3 v, float startAngle, float turnSpeed, int life) {
+        this.u = u;
+        this.v = v;
         this.startAngle = startAngle;
         this.turnSpeed = turnSpeed;
-        this.tilt = tilt;
         this.life = life;
     }
 
     public Vec3 direction(float age) {
         float angle = startAngle + turnSpeed * age;
-        double flat = Math.cos(tilt);
-        return new Vec3(Math.cos(angle) * flat, -Math.sin(tilt), Math.sin(angle) * flat);
+        return u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle)));
     }
 
     /** 0..1 size while growing in and fading out. */
@@ -93,15 +97,17 @@ public class SunDanceBeam extends EmpressProjectile {
 
     @Override
     protected void writeExtra(RegistryFriendlyByteBuf buf) {
+        writeVec(buf, u);
+        writeVec(buf, v);
         buf.writeFloat(startAngle);
         buf.writeFloat(turnSpeed);
-        buf.writeFloat(tilt);
     }
 
     @Override
     protected void readExtra(RegistryFriendlyByteBuf buf) {
+        u = readVec(buf);
+        v = readVec(buf);
         startAngle = buf.readFloat();
         turnSpeed = buf.readFloat();
-        tilt = buf.readFloat();
     }
 }

@@ -53,7 +53,10 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * The Empress of Light. Follows the Terraria attack pattern: a fixed attack cycle, and a faster
@@ -82,6 +85,12 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private static final int TRANSITION_TICKS = 60;
     private static final int LEAVE_TICKS = 40;
     private static final double HOVER_HEIGHT = 7.0;
+    private static final Vec3 UP = new Vec3(0, 1, 0);
+    /** Hitting her keeps you a "fighter" (leash applies) for this long. */
+    private static final int FIGHTER_TICKS = 600;
+    /** Grace time outside the leash before the first lance wall. */
+    private static final int LEASH_FIRST_VOLLEY = 20;
+    private static final int LEASH_TELEGRAPH = 15;
 
     private static final ResourceLocation FAE_FLAYER = ResourceLocation.fromNamespaceAndPath("confluence", "achievements/fae_flayer");
     private static final ResourceKey<LootTable> CONFLUENCE_LOOT = lootKey("compat/confluence/empress_of_light");
@@ -126,12 +135,25 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private Vec3 anchor = Vec3.ZERO;
     private Vec3 dashDirection = Vec3.ZERO;
     private Vec3 dashAim = Vec3.ZERO;
+    private double dashSpeed = 1.5;
     private Vec3 frameForward = new Vec3(1, 0, 0);
     private Vec3 frameSide = new Vec3(0, 0, 1);
     private Vec3 lanceMove = Vec3.ZERO;
     private boolean lanceFromAbove;
     private float baseAngle;
     private double side = 1.0;
+
+    /** Players who hit her, by the tick they last did. */
+    private final Map<UUID, Integer> lastHitBy = new HashMap<>();
+    private final Map<UUID, LeashState> leashed = new HashMap<>();
+
+    private static final class LeashState {
+        int outside;
+        int nextVolley = LEASH_FIRST_VOLLEY;
+        @Nullable
+        Vec3 lastPos;
+        Vec3 velocity = Vec3.ZERO;
+    }
 
     /** Client only: where she was during a dash, for the rainbow afterimages. */
     public final Deque<Ghost> ghosts = new ArrayDeque<>();
@@ -295,8 +317,13 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean hurt = super.hurt(source, amount);
-        if (hurt && !level().isClientSide() && !level().isDay()) {
-            nightDamage = true;
+        if (hurt && !level().isClientSide()) {
+            if (!level().isDay()) {
+                nightDamage = true;
+            }
+            if (source.getEntity() instanceof Player player) {
+                lastHitBy.put(player.getUUID(), tickCount);
+            }
         }
         return hurt;
     }
@@ -393,6 +420,7 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         }
         if (mode != Mode.TRANSITION && mode != Mode.SPAWNING) {
             contactDamage();
+            tickLeash();
         }
         entityData.set(FIGHTING, target != null);
         if (target != null && mode != Mode.TRANSITION) {
@@ -495,7 +523,13 @@ public class EmpressOfLight extends Monster implements GeoEntity {
             setDeltaMovement(getDeltaMovement().scale(0.8));
             return;
         }
-        steer(target.position().add(awayFromTarget(target).scale(4.0)).add(0, HOVER_HEIGHT, 0), 1.2, 0.2);
+        // Keeps up with fast flyers.
+        double speed = Math.max(1.2, targetVelocity.length() * 1.4 + 0.3);
+        steer(target.position().add(awayFromTarget(target).scale(4.0)).add(0, HOVER_HEIGHT, 0), speed, 0.2);
+    }
+
+    private double chaseSpeed(double base) {
+        return Math.max(base, targetVelocity.length() * 1.5 + 0.5);
     }
 
     // ---------------------------------------------------------------- attack cycle
@@ -523,7 +557,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private int waitAfter(Attack attack) {
         boolean expert = attackTier.expertBehavior();
         int wait = switch (attack) {
-            case BOLTS_1, BOLTS_2 -> 30;
+            // In phase 2 the next attack starts while the bolts are still homing.
+            case BOLTS_1, BOLTS_2 -> isPhaseTwo() ? 12 : 30;
             case SUN_DANCE -> 40;
             case RAINBOW -> 10;
             case LANCE_2 -> expert ? 13 : 7;
@@ -600,8 +635,10 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private void spawnBolt(Player target, Vec3 at, Vec3 velocity, float hue) {
         PrismaticBolt bolt = new PrismaticBolt(TheEmpress.PRISMATIC_BOLT.get(), level());
         int delay = 15 + random.nextInt(10);
-        bolt.setup(this, hue, delay + 120);
-        bolt.launch(velocity, delay, target);
+        boolean two = isPhaseTwo();
+        bolt.setup(this, hue, delay + (two ? 160 : 120));
+        // Phase 2 bolts fly faster and turn harder.
+        bolt.launch(velocity, delay, target, two ? 1.0 : 0.8, two ? 0.09 : 0.06);
         bolt.setPos(at);
         level().addFreshEntity(bolt);
     }
@@ -624,7 +661,7 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                     side = random.nextBoolean() ? 1.0 : -1.0;
                 }
                 anchor = dashAnchor(target);
-                steer(anchor, 2.5, 0.4);
+                steer(anchor, chaseSpeed(2.5), 0.4);
                 if (position().distanceTo(anchor) < 1.5 || stageTicks >= 25) {
                     nextStage();
                     setVisual(VISUAL_WINDUP);
@@ -635,7 +672,10 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                 // Spins with afterimages. Can't be hurt.
                 steer(dashAnchor(target), 1.0, 0.3);
                 if (stageTicks >= WINDUP_TICKS) {
-                    dashAim = chest(target).add(targetVelocity.scale(6.0));
+                    // Faster dash against fast targets, aimed where they'll be when she arrives.
+                    dashSpeed = Mth.clamp(targetVelocity.length() * 1.5 + 1.0, 1.5, 3.0);
+                    double arrival = chest(target).distanceTo(center()) / dashSpeed;
+                    dashAim = chest(target).add(targetVelocity.scale(arrival));
                     Vec3 aim = dashAim.subtract(center());
                     dashDirection = aim.lengthSqr() < 1.0E-3 ? frameSide.scale(-side) : aim.normalize();
                     setVisual(VISUAL_DASH);
@@ -643,7 +683,7 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                 }
             }
             default -> {
-                setDeltaMovement(dashDirection.scale(1.5));
+                setDeltaMovement(dashDirection.scale(dashSpeed));
                 // Ends a little past where she aimed instead of flying off.
                 double past = center().subtract(dashAim).dot(dashDirection);
                 if (stageTicks >= 30 || past > 12.0) {
@@ -662,10 +702,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private boolean sunDance(Player target, boolean expert) {
         if (stage == 0) {
             // Get level with the target and close, so the beams sweep through them.
-            if (stageTicks == 1) {
-                anchor = target.position().add(awayFromTarget(target).scale(5.0)).subtract(0, 0.7, 0);
-            }
-            steer(anchor, 2.0, 0.35);
+            anchor = target.position().add(awayFromTarget(target).scale(5.0)).subtract(0, 0.7, 0);
+            steer(anchor, chaseSpeed(2.0), 0.35);
             if (position().distanceTo(anchor) < 1.0 || stageTicks >= 25) {
                 nextStage();
                 baseAngle = random.nextFloat() * Mth.TWO_PI;
@@ -678,13 +716,21 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         int set = (stageTicks - 1) / 60;
         if ((stageTicks - 1) % 60 == 0 && set < 3) {
             shout(TheEmpress.SOUND_SUN_DANCE.get());
-            for (int i = 0; i < beams; i++) {
-                SunDanceBeam beam = new SunDanceBeam(TheEmpress.SUN_DANCE.get(), level());
-                beam.setup(this, (float) i / beams, 60);
-                // Each set starts a bit further clockwise than the last.
-                beam.launch(baseAngle + set * gap / 3.0F + i * gap, gap * 0.75F / 60.0F, 3.0F * Mth.DEG_TO_RAD, 60);
-                beam.setPos(center());
-                level().addFreshEntity(beam);
+            // Two rings of beams turning opposite ways: one close to flat, one close to upright,
+            // so going over or under doesn't dodge it.
+            Vec3 flatAxis = new Vec3(random.nextGaussian() * 0.4, 1.0, random.nextGaussian() * 0.4).normalize();
+            Vec3[] axes = {flatAxis, perpendicular(flatAxis)};
+            for (int ring = 0; ring < axes.length; ring++) {
+                Vec3 u = perpendicular(axes[ring]);
+                Vec3 v = axes[ring].cross(u);
+                float turn = gap * 0.75F / 60.0F * (ring == 0 ? 1.0F : -1.0F);
+                for (int i = 0; i < beams; i++) {
+                    SunDanceBeam beam = new SunDanceBeam(TheEmpress.SUN_DANCE.get(), level());
+                    beam.setup(this, (float) i / beams + ring * 0.5F, 60);
+                    beam.launch(u, v, baseAngle + set * gap / 3.0F + i * gap, turn, 60);
+                    beam.setPos(center());
+                    level().addFreshEntity(beam);
+                }
             }
         }
         return stageTicks >= 180;
@@ -692,14 +738,14 @@ public class EmpressOfLight extends Monster implements GeoEntity {
 
     private boolean rainbow(Player target) {
         if (stage == 0) {
-            // Drop to the target's level so the spiral sweeps through them.
-            if (stageTicks == 1) {
-                anchor = target.position().add(awayFromTarget(target).scale(6.0)).subtract(0, getBbHeight() * 0.5 - 1.0, 0);
-            }
-            steer(anchor, 2.0, 0.35);
+            // Drop to the target's level so the spirals sweep through them.
+            anchor = target.position().add(awayFromTarget(target).scale(6.0)).subtract(0, getBbHeight() * 0.5 - 1.0, 0);
+            steer(anchor, chaseSpeed(2.0), 0.35);
             if (position().distanceTo(anchor) < 1.0 || stageTicks >= 15) {
                 nextStage();
                 baseAngle = random.nextFloat() * Mth.TWO_PI;
+                frameForward = awayFromTarget(target).scale(-1.0);
+                frameSide = new Vec3(-frameForward.z, 0, frameForward.x);
                 shout(TheEmpress.SOUND_RAINBOW.get());
             }
             return false;
@@ -711,7 +757,11 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         for (int i = spawnedBy(count, stageTicks - 1, duration); i < spawnedBy(count, stageTicks, duration); i++) {
             EverlastingRainbow rainbow = new EverlastingRainbow(TheEmpress.EVERLASTING_RAINBOW.get(), level());
             rainbow.setup(this, (float) i / count, 220);
-            rainbow.launch(from, baseAngle + i * Mth.TWO_PI / count, 16.0F, 220);
+            // Every spiral has its own plane, all sharing the line towards the target: together they
+            // make a ball that grows and shrinks instead of a flat disc.
+            double tilt = Math.PI * i / count;
+            Vec3 v = frameSide.scale(Math.cos(tilt)).add(UP.scale(Math.sin(tilt)));
+            rainbow.launch(from, frameForward, v, baseAngle + i * Mth.TWO_PI / count, 16.0F, 220);
             level().addFreshEntity(rainbow);
         }
         return stageTicks >= duration;
@@ -739,6 +789,11 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                 // From behind where the target is running, spread in an arc.
                 Vec3 back = lanceMove.scale(-1.0);
                 Vec3 spread = new Vec3(back.x * Mth.cos(angle) - back.z * Mth.sin(angle), 0, back.x * Mth.sin(angle) + back.z * Mth.cos(angle));
+                point = target.position().add(spread.scale(18.0)).add(0, 2.0 + random.nextDouble() * 3.0, 0);
+            }
+            if (!lanceFromAbove && targetVelocity.length() > 0.5 && i % 3 == 0) {
+                // Fast flyers also get some from straight ahead.
+                Vec3 spread = new Vec3(lanceMove.x * Mth.cos(angle) - lanceMove.z * Mth.sin(angle), 0, lanceMove.x * Mth.sin(angle) + lanceMove.z * Mth.cos(angle));
                 point = target.position().add(spread.scale(18.0)).add(0, 2.0 + random.nextDouble() * 3.0, 0);
             }
             point = point.add(jitter(1.5));
@@ -779,6 +834,18 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                         n++;
                     }
                 }
+                // A second, smaller wall crossing the first at a right angle.
+                Vec3 dir2 = u;
+                Vec3 u2 = dir2.cross(frameForward).normalize();
+                Vec3 w2 = u2.cross(dir2).normalize();
+                Vec3 middle2 = chest(target).subtract(dir2.scale(20.0));
+                for (double column : new double[]{-4.5, -1.5, 1.5, 4.5}) {
+                    for (double row : new double[]{-3.0, 0.0, 3.0}) {
+                        Vec3 point = middle2.add(u2.scale(column)).add(w2.scale(row)).add(jitter(0.3));
+                        spawnLance(point, dir2, 30, 1.8, 45, wave / (float) waves + 0.5F + n * 0.01F, false);
+                        n++;
+                    }
+                }
             }
         }
         return t >= duration;
@@ -793,9 +860,21 @@ public class EmpressOfLight extends Monster implements GeoEntity {
             // Behind the target's back, aimed straight at them.
             Vec3 look = target.getLookAngle();
             Vec3 point = target.getEyePosition().subtract(look.scale(16.0)).add(jitter(6.0));
-            spawnLance(point, chest(target).subtract(point), 30, 2.0, 40, (float) i / count, i % 4 == 0);
+            // Leads the target a bit: telegraph plus flight time, not fully.
+            Vec3 predicted = chest(target).add(targetVelocity.scale(38.0 * 0.7));
+            spawnLance(point, predicted.subtract(point), 30, 2.0, 40, (float) i / count, i % 4 == 0);
         }
         return t >= duration;
+    }
+
+    /** Some unit vector at a right angle to axis (which must be a unit vector). */
+    private Vec3 perpendicular(Vec3 axis) {
+        Vec3 p;
+        do {
+            Vec3 r = randomDirection();
+            p = r.subtract(axis.scale(r.dot(axis)));
+        } while (p.lengthSqr() < 1.0E-3);
+        return p.normalize();
     }
 
     private Vec3 jitter(double size) {
@@ -810,6 +889,68 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         level().addFreshEntity(lance);
         if (sound) {
             level().playSound(null, at.x, at.y, at.z, TheEmpress.SOUND_LANCE.get(), SoundSource.HOSTILE, 2.0F, 1.0F);
+        }
+    }
+
+    // ---------------------------------------------------------------- leash
+
+    private boolean isFighter(Player player) {
+        Integer hit = lastHitBy.get(player.getUUID());
+        return player == target || hit != null && tickCount - hit < FIGHTER_TICKS;
+    }
+
+    /** Fighters who fly too far away get lance walls ahead of them, aimed back at them. */
+    private void tickLeash() {
+        lastHitBy.values().removeIf(tick -> tickCount - tick >= FIGHTER_TICKS);
+        if (!Config.LEASH.get()) {
+            leashed.clear();
+            return;
+        }
+        double radius = Config.LEASH_RADIUS.get();
+        double maxRange = Config.LEAVE_DISTANCE.get();
+        Vec3 c = center();
+        for (Player player : level().players()) {
+            UUID id = player.getUUID();
+            double distance = chest(player).distanceTo(c);
+            if (!isValidTarget(player) || !isFighter(player) || distance <= radius || distance > maxRange) {
+                leashed.remove(id);
+                continue;
+            }
+            LeashState state = leashed.computeIfAbsent(id, key -> new LeashState());
+            Vec3 now = player.position();
+            if (state.lastPos != null) {
+                state.velocity = state.velocity.lerp(now.subtract(state.lastPos), 0.5);
+            }
+            state.lastPos = now;
+            state.outside++;
+            if (state.outside >= state.nextVolley) {
+                leashVolley(player, state.velocity, distance - radius);
+                // Every 2 s at first, down to every second the longer they stay out.
+                state.nextVolley = state.outside + Math.max(20, 40 - state.outside / 10);
+            }
+        }
+        leashed.keySet().removeIf(id -> level().getPlayerByUUID(id) == null);
+    }
+
+    private void leashVolley(Player player, Vec3 velocity, double beyond) {
+        Vec3 predicted = chest(player).add(velocity.scale(LEASH_TELEGRAPH + 8));
+        Vec3 out = predicted.subtract(center());
+        Vec3 d = out.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : out.normalize();
+        Vec3 u = d.cross(UP);
+        u = u.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : u.normalize();
+        Vec3 w = u.cross(d).normalize();
+        Vec3 middle = predicted.add(d.scale(16.0));
+        // Wider wall the further out they are.
+        int half = beyond > 16.0 ? 2 : 1;
+        float hue = random.nextFloat();
+        int n = 0;
+        for (int column = -half; column <= half; column++) {
+            for (int row = -half; row <= half; row++) {
+                Vec3 offset = column == 0 && row == 0 ? Vec3.ZERO : jitter(0.4);
+                Vec3 point = middle.add(u.scale(column * 2.4)).add(w.scale(row * 2.4)).add(offset);
+                spawnLance(point, d.scale(-1.0), LEASH_TELEGRAPH, 2.2, 25, hue + n * 0.04F, n == 0);
+                n++;
+            }
         }
     }
 
