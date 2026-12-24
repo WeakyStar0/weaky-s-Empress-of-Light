@@ -29,8 +29,11 @@ public final class ExtrudedSprite {
         this.faces = faces;
     }
 
-    public void render(PoseStack.Pose pose, VertexConsumer vc, int[] color) {
-        for (Face f : faces) {
+    /** With full=false only the flat front and back are drawn, for far away copies. */
+    public void render(PoseStack.Pose pose, VertexConsumer vc, int[] color, boolean full) {
+        int count = full ? faces.size() : Math.min(2, faces.size());
+        for (int i = 0; i < count; i++) {
+            Face f = faces.get(i);
             Vfx.quad(vc, pose, f.a, f.b, f.c, f.d, f.u0, f.v0, f.u1, f.v1, color, color);
         }
     }

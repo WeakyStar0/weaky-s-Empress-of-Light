@@ -14,7 +14,6 @@ import java.util.List;
 
 public class EverlastingRainbowRenderer extends EntityRenderer<EverlastingRainbow> {
     private static final int TRAIL_STEPS = 40;
-    private static final float TRAIL_WIDTH = 0.9F;
 
     public EverlastingRainbowRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -24,6 +23,7 @@ public class EverlastingRainbowRenderer extends EntityRenderer<EverlastingRainbo
     public void render(EverlastingRainbow rainbow, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int packedLight) {
         float age = rainbow.tickCount + partialTick;
         float hue = rainbow.getHue();
+        float size = rainbow.getSize();
         float fade = Mth.clamp((rainbow.getLife() - age) / 10.0F, 0.0F, 1.0F) * Mth.clamp(age / 4.0F, 0.0F, 1.0F);
         Vec3 here = Vfx.renderPos(rainbow, partialTick);
         Vec3 head = rainbow.at(age);
@@ -37,7 +37,7 @@ public class EverlastingRainbowRenderer extends EntityRenderer<EverlastingRainbo
             for (int i = 0; i <= steps; i++) {
                 float k = (float) i / TRAIL_STEPS;
                 points.add(rainbow.at(age - i * (float) EverlastingRainbow.TRAIL_TICKS / TRAIL_STEPS).subtract(here));
-                widths[i] = TRAIL_WIDTH * (1.0F - k * 0.8F);
+                widths[i] = EverlastingRainbow.TRAIL_WIDTH * size * (1.0F - k * 0.8F);
                 colors[i] = Vfx.color(hue + k * 0.6F, 0.85F, (1.0F - k) * 0.8F * fade);
             }
             Vfx.ribbon(poseStack, Vfx.buffer(buffers, Vfx.TRAIL), points, widths, colors, Vfx.camera().subtract(here));
@@ -46,8 +46,10 @@ public class EverlastingRainbowRenderer extends EntityRenderer<EverlastingRainbo
         poseStack.pushPose();
         Vec3 offset = head.subtract(here);
         poseStack.translate(offset.x, offset.y, offset.z);
-        Vfx.billboard(poseStack, buffers, Vfx.GLOW, 2.4F, 0.0F, Vfx.color(hue, 0.8F, 0.4F * fade));
-        Vfx.billboard(poseStack, buffers, Vfx.RAINBOW_STAR, 1.3F, age * 0.15F, Vfx.color(hue, 0.3F, fade));
+        // The star is 70% of its texture's width, so this makes it reach the hit radius.
+        float star = (float) EverlastingRainbow.HEAD_RADIUS * 2.0F / 0.7F * size;
+        Vfx.billboard(poseStack, buffers, Vfx.GLOW, star * 1.1F, 0.0F, Vfx.color(hue, 0.8F, 0.4F * fade));
+        Vfx.billboard(poseStack, buffers, Vfx.RAINBOW_STAR, star, age * 0.15F, Vfx.color(hue, 0.3F, fade));
         poseStack.popPose();
     }
 

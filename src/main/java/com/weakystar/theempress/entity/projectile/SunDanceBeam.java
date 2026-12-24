@@ -18,7 +18,6 @@ public class SunDanceBeam extends EmpressProjectile {
     /** Beam width along its length (0 = at her, 1 = tip), measured from the texture. */
     private static final float[] PROFILE = {0.06F, 0.49F, 0.88F, 1.0F, 0.92F, 0.84F, 0.73F, 0.49F, 0.25F, 0.0F, 0.0F};
     private static final int GROW = 8;
-    private static final double HIT_SCALE = 0.8;
 
     private Vec3 u = new Vec3(1, 0, 0);
     private Vec3 v = new Vec3(0, 0, 1);
@@ -81,7 +80,8 @@ public class SunDanceBeam extends EmpressProjectile {
             for (int i = 0; i < sections; i++) {
                 double a = (double) i / sections;
                 double b = (double) (i + 1) / sections;
-                double radius = WIDTH * 0.5 * HIT_SCALE * scale * profile((a + b) * 0.5);
+                // Full drawn width, so hits match what you see.
+                double radius = WIDTH * size * 0.5 * scale * profile((a + b) * 0.5);
                 if (radius > 0.05 && touches(player, origin.add(dir.scale(length * a)), origin.add(dir.scale(length * b)), radius)) {
                     hit(player, owner, EmpressDamage.SUN_DANCE, owner.attackDamage(EmpressOfLight.Hit.SUN_DANCE), false);
                     break;

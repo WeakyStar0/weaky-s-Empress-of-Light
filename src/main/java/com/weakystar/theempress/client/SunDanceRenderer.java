@@ -28,7 +28,7 @@ public class SunDanceRenderer extends EntityRenderer<SunDanceBeam> {
         }
         Vec3 dir = beam.direction(age);
         float length = (float) SunDanceBeam.LENGTH * scale;
-        float width = (float) SunDanceBeam.WIDTH * scale;
+        float width = (float) SunDanceBeam.WIDTH * beam.getSize() * scale;
         float hue = beam.getHue();
         VertexConsumer vc = Vfx.buffer(buffers, Vfx.SUN_DANCE);
 

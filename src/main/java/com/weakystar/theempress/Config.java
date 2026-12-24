@@ -23,6 +23,11 @@ public class Config {
     public static final ModConfigSpec.DoubleValue LEAVE_DISTANCE;
     public static final ModConfigSpec.DoubleValue LEAVE_SECONDS;
 
+    public static final ModConfigSpec.DoubleValue HITBOX_SCALE;
+    public static final ModConfigSpec.DoubleValue TELEGRAPH_SCALE;
+    public static final ModConfigSpec.DoubleValue COUNT_SCALE;
+    public static final ModConfigSpec.DoubleValue SPEED_SCALE;
+
     public static final ModConfigSpec.BooleanValue LEASH;
     public static final ModConfigSpec.DoubleValue LEASH_RADIUS;
 
@@ -77,6 +82,17 @@ public class Config {
                 .defineInRange("leaveDistance", 96.0, 16.0, 512.0);
         LEAVE_SECONDS = b.comment("...for this long, or when every player is dead.")
                 .defineInRange("leaveSeconds", 10.0, 0.0, 600.0);
+        b.pop();
+
+        b.comment("Knobs for making the fight easier or harder. 1.0 = default.").push("tuning");
+        HITBOX_SCALE = b.comment("Size of her projectiles. Their drawn size and hit size always change together.")
+                .defineInRange("hitboxScale", 1.0, 0.25, 4.0);
+        TELEGRAPH_SCALE = b.comment("How long lance warning lines show before the lances fly. Lower = less time to react.")
+                .defineInRange("telegraphScale", 1.0, 0.25, 4.0);
+        COUNT_SCALE = b.comment("How many projectiles she fires per attack.")
+                .defineInRange("countScale", 1.0, 0.25, 4.0);
+        SPEED_SCALE = b.comment("How fast her projectiles and her dash move.")
+                .defineInRange("speedScale", 1.0, 0.5, 3.0);
         b.pop();
 
         b.comment("Players fighting her who fly too far away get lance walls in front of them, aimed back at them.",

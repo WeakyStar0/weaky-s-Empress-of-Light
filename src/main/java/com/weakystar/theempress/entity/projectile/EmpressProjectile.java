@@ -1,5 +1,6 @@
 package com.weakystar.theempress.entity.projectile;
 
+import com.weakystar.theempress.Config;
 import com.weakystar.theempress.entity.EmpressOfLight;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -28,6 +29,8 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
     protected int ownerId = -1;
     protected float hue;
     protected int life = 100;
+    /** Drawn size and hit size multiplier, from the config when fired. */
+    protected float size = 1.0F;
     private final Set<UUID> alreadyHit = new HashSet<>();
 
     protected EmpressProjectile(EntityType<?> type, Level level) {
@@ -40,6 +43,11 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
         this.ownerId = owner.getId();
         this.hue = hue;
         this.life = life;
+        this.size = Config.HITBOX_SCALE.get().floatValue();
+    }
+
+    public float getSize() {
+        return size;
     }
 
     public float getHue() {
@@ -113,6 +121,7 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
         buf.writeVarInt(ownerId);
         buf.writeFloat(hue);
         buf.writeVarInt(life);
+        buf.writeFloat(size);
         writeExtra(buf);
     }
 
@@ -121,6 +130,7 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
         ownerId = buf.readVarInt();
         hue = buf.readFloat();
         life = buf.readVarInt();
+        size = buf.readFloat();
         readExtra(buf);
     }
 

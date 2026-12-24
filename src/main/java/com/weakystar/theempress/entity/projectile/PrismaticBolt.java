@@ -16,7 +16,8 @@ import java.util.Deque;
 /** Flies out, slows down, then homes in on its target. Tracking is loose on purpose: sharp turns dodge it. */
 public class PrismaticBolt extends EmpressProjectile {
     private static final double SLOWDOWN = 0.88;
-    private static final double RADIUS = 0.3;
+    /** Hit radius at size 1, matching the spinning streak and the crystal as drawn. */
+    public static final double RADIUS = 0.4;
 
     private Vec3 velocity = Vec3.ZERO;
     private int homingDelay = 15;
@@ -68,7 +69,7 @@ public class PrismaticBolt extends EmpressProjectile {
     protected void hurtPlayers(EmpressOfLight owner) {
         Vec3 from = new Vec3(xo, yo, zo);
         for (ServerPlayer player : targets(owner)) {
-            if (touches(player, from, position(), RADIUS)
+            if (touches(player, from, position(), RADIUS * size)
                     && hit(player, owner, EmpressDamage.PRISMATIC_BOLT, owner.attackDamage(EmpressOfLight.Hit.PRISMATIC_BOLT), true)) {
                 discard();
                 return;

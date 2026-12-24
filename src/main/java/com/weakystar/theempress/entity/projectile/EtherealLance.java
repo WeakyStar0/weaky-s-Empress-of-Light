@@ -14,9 +14,11 @@ import net.minecraft.world.phys.Vec3;
  * Harmless until launched. Each lance hits a player at most once.
  */
 public class EtherealLance extends EmpressProjectile {
-    public static final double LENGTH = 3.0;
+    /** Length at size 1. The drawn lance is this long and LENGTH / 5 tall (texture is 120x24). */
+    public static final double LENGTH = 4.5;
     public static final double TELEGRAPH_LENGTH = 48.0;
-    private static final double RADIUS = 0.3;
+    /** Half the drawn height, so hits match what you see. */
+    private static final double RADIUS = LENGTH / 10.0;
 
     private Vec3 start = Vec3.ZERO;
     private Vec3 direction = new Vec3(1, 0, 0);
@@ -60,9 +62,9 @@ public class EtherealLance extends EmpressProjectile {
             return;
         }
         Vec3 tail = new Vec3(xo, yo, zo);
-        Vec3 tip = position().add(direction.scale(LENGTH));
+        Vec3 tip = position().add(direction.scale(LENGTH * size));
         for (ServerPlayer player : targets(owner)) {
-            if (touches(player, tail, tip, RADIUS)) {
+            if (touches(player, tail, tip, RADIUS * size)) {
                 hit(player, owner, EmpressDamage.ETHEREAL_LANCE, owner.attackDamage(EmpressOfLight.Hit.ETHEREAL_LANCE), true);
             }
         }
