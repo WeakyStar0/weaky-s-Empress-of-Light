@@ -11,6 +11,3 @@ run/world/*
 !run/world/datapacks/
 run/world/datapacks/*
 !run/world/datapacks/empress_test/
-
-# Sounds stay local until checked.
-src/main/resources/assets/the_empress/sounds/
