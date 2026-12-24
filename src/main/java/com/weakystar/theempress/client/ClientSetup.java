@@ -11,5 +11,9 @@ public class ClientSetup {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(TheEmpress.EMPRESS_OF_LIGHT.get(), EmpressOfLightRenderer::new);
+        event.registerEntityRenderer(TheEmpress.PRISMATIC_BOLT.get(), PrismaticBoltRenderer::new);
+        event.registerEntityRenderer(TheEmpress.SUN_DANCE.get(), SunDanceRenderer::new);
+        event.registerEntityRenderer(TheEmpress.EVERLASTING_RAINBOW.get(), EverlastingRainbowRenderer::new);
+        event.registerEntityRenderer(TheEmpress.ETHEREAL_LANCE.get(), EtherealLanceRenderer::new);
     }
 }
