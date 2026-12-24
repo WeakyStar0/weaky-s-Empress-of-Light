@@ -1,4 +1,21 @@
 {
   "entity.the_empress.empress_of_light": "Empress of Light",
-  "item.the_empress.empress_of_light_spawn_egg": "Empress of Light Spawn Egg"
+  "entity.the_empress.prismatic_bolt": "Prismatic Bolt",
+  "entity.the_empress.sun_dance": "Sun Dance",
+  "entity.the_empress.everlasting_rainbow": "Everlasting Rainbow",
+  "entity.the_empress.ethereal_lance": "Ethereal Lance",
+  "item.the_empress.empress_of_light_spawn_egg": "Empress of Light Spawn Egg",
+  "death.attack.the_empress.contact": "%1$s touched the %2$s",
+  "death.attack.the_empress.dash": "%1$s was run through by the %2$s",
+  "death.attack.the_empress.prismatic_bolt": "%1$s was struck by the %2$s's Prismatic Bolts",
+  "death.attack.the_empress.sun_dance": "%1$s was burned away by the %2$s's Sun Dance",
+  "death.attack.the_empress.everlasting_rainbow": "%1$s was caught in the %2$s's Everlasting Rainbow",
+  "death.attack.the_empress.ethereal_lance": "%1$s was pierced by the %2$s's Ethereal Lances",
+  "subtitles.the_empress.empress_of_light.spawn": "Empress of Light awakens",
+  "subtitles.the_empress.empress_of_light.death": "Empress of Light dies",
+  "subtitles.the_empress.empress_of_light.prismatic_bolt": "Prismatic Bolts fire",
+  "subtitles.the_empress.empress_of_light.sun_dance": "Sun Dance shines",
+  "subtitles.the_empress.empress_of_light.everlasting_rainbow": "Everlasting Rainbow spirals",
+  "subtitles.the_empress.empress_of_light.ethereal_lance": "Ethereal Lances appear",
+  "subtitles.the_empress.empress_of_light.dash": "Empress of Light dashes"
 }
