@@ -45,7 +45,8 @@ public final class DevTest {
     private static final List<String> SEQUENCE = new ArrayList<>();
     private static String lastAttack = "";
     private static int ticks;
-    private static boolean moving = true;
+    private static String motion = "circle";
+    private static int leashLances;
     private static double minDy = 1.0E9;
     private static double maxDy = -1.0E9;
     private static double maxDist;
@@ -61,8 +62,9 @@ public final class DevTest {
                     spawn(c.getSource().getLevel());
                     return 1;
                 }))
-                .then(Commands.literal("still").executes(c -> {
-                    moving = false;
+                .then(Commands.argument("motion", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    motion = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "motion");
+                    LOGGER.info("ETEST motion {}", motion);
                     return 1;
                 }))
                 .then(Commands.literal("report").executes(c -> {
@@ -110,10 +112,22 @@ public final class DevTest {
             if (!p.isAlive()) {
                 continue;
             }
-            if (moving) {
+            if (motion.equals("circle")) {
                 // Runs in a circle so the "moving target" paths get used.
                 double a = ticks * 0.03;
                 p.teleportTo(p.serverLevel(), Math.cos(a) * 6.0, 0.0, Math.sin(a) * 6.0, 0.0F, 0.0F);
+            } else if (motion.equals("fast")) {
+                // About 1 block per tick, like fast flight gear.
+                double a = ticks * 0.05;
+                p.teleportTo(p.serverLevel(), Math.cos(a) * 20.0, 5.0 + Math.sin(a * 0.5) * 4.0, Math.sin(a) * 20.0, 0.0F, 0.0F);
+            } else if (motion.equals("far")) {
+                // Stays 45 blocks from her, slowly circling.
+                List<? extends EmpressOfLight> list = p.serverLevel().getEntities(EntityTypeTest.forClass(EmpressOfLight.class), e -> e.isAlive());
+                if (!list.isEmpty()) {
+                    EmpressOfLight e = list.get(0);
+                    double a = ticks * 0.01;
+                    p.teleportTo(p.serverLevel(), e.getX() + Math.cos(a) * 45.0, e.getY(), e.getZ() + Math.sin(a) * 45.0, 0.0F, 0.0F);
+                }
             }
             p.doTick();
             p.serverLevel().getChunkSource().move(p);
@@ -156,6 +170,9 @@ public final class DevTest {
         if (id.startsWith(TheEmpress.MODID)) {
             SPAWNED.merge(id, 1, Integer::sum);
         }
+        if (event.getEntity() instanceof com.weakystar.theempress.entity.projectile.EtherealLance lance && lance.getTelegraph() == 15) {
+            leashLances++;
+        }
     }
 
     @SubscribeEvent
@@ -181,6 +198,8 @@ public final class DevTest {
         LOGGER.info("ETEST modes {} visuals {}", MODES, VISUALS);
         LOGGER.info("ETEST spawned {}", SPAWNED);
         LOGGER.info("ETEST hurt {}", HURT);
+        LOGGER.info("ETEST leash lances {}", leashLances);
+        leashLances = 0;
         LOGGER.info(String.format("ETEST height vs target min %.1f max %.1f, farthest %.1f", minDy, maxDy, maxDist));
         minDy = 1.0E9;
         maxDy = -1.0E9;

@@ -1,4 +1,4 @@
-say TEST phase two report
+say TEST phase two fast report
 etest report
-etest remove
-schedule function empress_test:e 300t
+etest far
+schedule function empress_test:d2 300t

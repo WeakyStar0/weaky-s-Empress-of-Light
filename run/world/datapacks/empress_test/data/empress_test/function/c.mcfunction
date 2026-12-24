@@ -1,3 +1,3 @@
 etest report
-etest still
-schedule function empress_test:d 1200t
+etest fast
+schedule function empress_test:d 1000t
