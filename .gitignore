@@ -1,0 +1,13 @@
+build/
+.gradle/
+.idea/
+*.iml
+repo/
+
+# Dev run folder: only the test datapack is kept.
+run/*
+!run/world/
+run/world/*
+!run/world/datapacks/
+run/world/datapacks/*
+!run/world/datapacks/empress_test/

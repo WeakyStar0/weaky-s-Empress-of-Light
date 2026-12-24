@@ -1,0 +1,15 @@
+package com.weakystar.theempress.client;
+
+import com.weakystar.theempress.TheEmpress;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+
+@EventBusSubscriber(modid = TheEmpress.MODID, value = Dist.CLIENT)
+public class ClientSetup {
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(TheEmpress.EMPRESS_OF_LIGHT.get(), EmpressOfLightRenderer::new);
+    }
+}
