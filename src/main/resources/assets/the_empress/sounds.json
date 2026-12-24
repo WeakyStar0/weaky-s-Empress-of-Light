@@ -1,0 +1,50 @@
+{
+  "entity.empress_of_light.spawn": {
+    "subtitle": "subtitles.the_empress.empress_of_light.spawn",
+    "sounds": [
+      "the_empress:empress_of_light/spawn"
+    ]
+  },
+  "entity.empress_of_light.death": {
+    "subtitle": "subtitles.the_empress.empress_of_light.death",
+    "sounds": [
+      "the_empress:empress_of_light/death"
+    ]
+  },
+  "entity.empress_of_light.prismatic_bolt": {
+    "subtitle": "subtitles.the_empress.empress_of_light.prismatic_bolt",
+    "sounds": [
+      "the_empress:empress_of_light/prismatic_bolt"
+    ]
+  },
+  "entity.empress_of_light.prismatic_bolt_2": {
+    "subtitle": "subtitles.the_empress.empress_of_light.prismatic_bolt_2",
+    "sounds": [
+      "the_empress:empress_of_light/prismatic_bolt_2"
+    ]
+  },
+  "entity.empress_of_light.sun_dance": {
+    "subtitle": "subtitles.the_empress.empress_of_light.sun_dance",
+    "sounds": [
+      "the_empress:empress_of_light/sun_dance"
+    ]
+  },
+  "entity.empress_of_light.everlasting_rainbow": {
+    "subtitle": "subtitles.the_empress.empress_of_light.everlasting_rainbow",
+    "sounds": [
+      "the_empress:empress_of_light/everlasting_rainbow"
+    ]
+  },
+  "entity.empress_of_light.ethereal_lance": {
+    "subtitle": "subtitles.the_empress.empress_of_light.ethereal_lance",
+    "sounds": [
+      "the_empress:empress_of_light/ethereal_lance"
+    ]
+  },
+  "entity.empress_of_light.dash": {
+    "subtitle": "subtitles.the_empress.empress_of_light.dash",
+    "sounds": [
+      "the_empress:empress_of_light/dash"
+    ]
+  }
+}
