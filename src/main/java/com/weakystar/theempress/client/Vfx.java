@@ -18,7 +18,7 @@ import org.joml.Vector3f;
 import java.util.List;
 
 /**
- * Drawing helpers for her glowing effects. Everything is drawn additively (RenderType.eyes):
+ * Drawing helpers for her glowing effects. Everything is drawn additively (like RenderType.eyes, see VfxRenderType):
  * textures are white or grey and get their color from the vertex color, so "dimmer" means darker color.
  * Flat pieces are drawn on both sides because that render type culls back faces.
  */
@@ -39,7 +39,7 @@ public final class Vfx {
     }
 
     public static VertexConsumer buffer(MultiBufferSource buffers, ResourceLocation texture) {
-        return buffers.getBuffer(RenderType.eyes(texture));
+        return buffers.getBuffer(VfxRenderType.glow(texture));
     }
 
     /** Hue/saturation color scaled by brightness, as 0-255 RGB. */

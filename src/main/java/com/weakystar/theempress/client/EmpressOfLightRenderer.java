@@ -1,9 +1,12 @@
 package com.weakystar.theempress.client;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.weakystar.theempress.TheEmpress;
 import com.weakystar.theempress.entity.EmpressOfLight;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -14,17 +17,49 @@ import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoCube;
+import software.bernie.geckolib.cache.object.GeoQuad;
+import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
     private static final int ORBIT_GHOSTS = 5;
     private static final float WINDUP_TURNS = 2.0F;
+    private static final ResourceLocation GLOWMASK = ResourceLocation.fromNamespaceAndPath(TheEmpress.MODID, "textures/entity/empress_of_light_glowmask.png");
+
+    /** Faces of the model with at least one glowing pixel. The glow layer only draws these. */
+    private final Set<GeoCube> glowCubes = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<GeoQuad> glowQuads = Collections.newSetFromMap(new IdentityHashMap<>());
+    private BakedGeoModel glowModel;
+    private boolean glowKnown;
+    private boolean glowPass;
 
     public EmpressOfLightRenderer(EntityRendererProvider.Context context) {
         super(context, new DefaultedEntityGeoModel<>(ResourceLocation.fromNamespaceAndPath(TheEmpress.MODID, "empress_of_light"), "head_look"));
-        addRenderLayer(new AutoGlowingGeoLayer<>(this));
+        addRenderLayer(new AutoGlowingGeoLayer<>(this) {
+            @Override
+            public void render(PoseStack poseStack, EmpressOfLight entity, BakedGeoModel model, RenderType renderType, MultiBufferSource buffers,
+                               VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
+                findGlowFaces(model);
+                glowPass = glowKnown;
+                try {
+                    super.render(poseStack, entity, model, renderType, buffers, buffer, partialTick, packedLight, packedOverlay);
+                } finally {
+                    glowPass = false;
+                }
+            }
+        });
         shadowRadius = 0.8F;
     }
 
@@ -68,6 +103,77 @@ public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
                 ghost(entity, model, type, poseStack, buffers, partialTick, offset, (float) i / ORBIT_GHOSTS + age * 0.02F, 0.25F + 0.3F * t);
             }
         }
+    }
+
+    @Override
+    public void renderCube(PoseStack poseStack, GeoCube cube, VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+        if (glowPass && !glowCubes.contains(cube)) {
+            return;
+        }
+        super.renderCube(poseStack, cube, buffer, packedLight, packedOverlay, colour);
+    }
+
+    @Override
+    public void createVerticesOfQuad(GeoQuad quad, Matrix4f poseState, Vector3f normal, VertexConsumer buffer, int packedLight, int packedOverlay, int colour) {
+        if (glowPass && !glowQuads.contains(quad)) {
+            return;
+        }
+        super.createVerticesOfQuad(quad, poseState, normal, buffer, packedLight, packedOverlay, colour);
+    }
+
+    /** Reads the glowmask once per baked model. If it can't be read, the glow layer draws every face like before. */
+    private void findGlowFaces(BakedGeoModel model) {
+        if (model == glowModel) {
+            return;
+        }
+        glowModel = model;
+        glowCubes.clear();
+        glowQuads.clear();
+        try (InputStream in = Minecraft.getInstance().getResourceManager().open(GLOWMASK); NativeImage image = NativeImage.read(in)) {
+            for (GeoBone bone : model.topLevelBones()) {
+                findGlowFaces(bone, image);
+            }
+            // Finding nothing means something went wrong reading it: better to draw everything than lose the glow.
+            glowKnown = !glowQuads.isEmpty();
+        } catch (IOException e) {
+            glowKnown = false;
+        }
+    }
+
+    private void findGlowFaces(GeoBone bone, NativeImage image) {
+        for (GeoCube cube : bone.getCubes()) {
+            for (GeoQuad quad : cube.quads()) {
+                if (quad != null && glows(quad, image)) {
+                    glowQuads.add(quad);
+                    glowCubes.add(cube);
+                }
+            }
+        }
+        for (GeoBone child : bone.getChildBones()) {
+            findGlowFaces(child, image);
+        }
+    }
+
+    private static boolean glows(GeoQuad quad, NativeImage image) {
+        float minU = 1, minV = 1, maxU = 0, maxV = 0;
+        for (GeoVertex vertex : quad.vertices()) {
+            minU = Math.min(minU, vertex.texU());
+            maxU = Math.max(maxU, vertex.texU());
+            minV = Math.min(minV, vertex.texV());
+            maxV = Math.max(maxV, vertex.texV());
+        }
+        int x0 = Mth.clamp(Mth.floor(minU * image.getWidth()), 0, image.getWidth() - 1);
+        int y0 = Mth.clamp(Mth.floor(minV * image.getHeight()), 0, image.getHeight() - 1);
+        int x1 = Mth.clamp(Mth.ceil(maxU * image.getWidth()), x0 + 1, image.getWidth());
+        int y1 = Mth.clamp(Mth.ceil(maxV * image.getHeight()), y0 + 1, image.getHeight());
+        for (int x = x0; x < x1; x++) {
+            for (int y = y0; y < y1; y++) {
+                if ((image.getPixelRGBA(x, y) >>> 24) != 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void ghost(EmpressOfLight entity, BakedGeoModel model, RenderType type, PoseStack poseStack, MultiBufferSource buffers,

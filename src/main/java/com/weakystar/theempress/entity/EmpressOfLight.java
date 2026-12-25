@@ -247,7 +247,13 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     @Nullable
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return null;
+        return TheEmpress.SOUND_HURT.get();
+    }
+
+    // Normal volume and pitch: the default would use her loud 4.0 volume and a random pitch.
+    @Override
+    protected void playHurtSound(DamageSource source) {
+        playSound(getHurtSound(source), 1.0F, 1.0F);
     }
 
     @Nullable
@@ -351,7 +357,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                 windupStart = tickCount;
             }
             lastVisual = visual;
-            if (visual == VISUAL_DASH && !isDeadOrDying()) {
+            // One afterimage every other tick: the trail looks the same and costs half as much to draw.
+            if (visual == VISUAL_DASH && !isDeadOrDying() && tickCount % 2 == 0) {
                 ghosts.addFirst(new Ghost(position(), yBodyRot, tickCount));
             }
             while (!ghosts.isEmpty() && tickCount - ghosts.peekLast().tick() > GHOST_TICKS) {
