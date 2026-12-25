@@ -58,6 +58,9 @@ public class TheEmpress {
 
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_SPAWN = sound("entity.empress_of_light.spawn");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_DEATH = sound("entity.empress_of_light.death");
+    /** Fixed range so it carries as far as her other sounds while staying quiet (volume is set in sounds.json). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_HURT = SOUND_EVENTS.register("entity.empress_of_light.hurt",
+            () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(MODID, "entity.empress_of_light.hurt"), 64.0F));
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_BOLT = sound("entity.empress_of_light.prismatic_bolt");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_BOLT_2 = sound("entity.empress_of_light.prismatic_bolt_2");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_SUN_DANCE = sound("entity.empress_of_light.sun_dance");

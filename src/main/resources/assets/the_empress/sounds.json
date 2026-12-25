@@ -46,5 +46,15 @@
     "sounds": [
       "the_empress:empress_of_light/dash"
     ]
+  },
+  "entity.empress_of_light.hurt": {
+    "subtitle": "subtitles.the_empress.empress_of_light.hurt",
+    "sounds": [
+      {
+        "name": "the_empress:empress_of_light/hurt",
+        "volume": 0.5,
+        "attenuation_distance": 64
+      }
+    ]
   }
 }
