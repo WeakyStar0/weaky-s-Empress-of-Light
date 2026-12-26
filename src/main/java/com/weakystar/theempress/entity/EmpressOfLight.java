@@ -55,9 +55,11 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -164,6 +166,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     /** Players who hit her, by the tick they last did. */
     private final Map<UUID, Integer> lastHitBy = new HashMap<>();
     private final Map<UUID, LeashState> leashed = new HashMap<>();
+    /** Every player who hit her this fight, for the Fae Flayer achievement. */
+    private final Set<UUID> attackers = new HashSet<>();
     /** Tick each player was last hurt by a repeating hit (beams, spirals, contact). */
     private final Map<UUID, Integer> lastRepeatHit = new HashMap<>();
 
@@ -377,6 +381,7 @@ public class EmpressOfLight extends Monster implements GeoEntity {
             }
             if (source.getEntity() instanceof Player player) {
                 lastHitBy.put(player.getUUID(), tickCount);
+                attackers.add(player.getUUID());
             }
         }
         return hurt;
@@ -1242,7 +1247,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         if (level() instanceof ServerLevel server && ModList.get().isLoaded("confluence") && Config.FAE_FLAYER.get()) {
             AdvancementHolder advancement = server.getServer().getAdvancements().get(FAE_FLAYER);
             if (advancement != null) {
-                for (ServerPlayer player : server.getPlayers(p -> p.distanceToSqr(this) < 96.0 * 96.0 || p == getLastHurtByMob())) {
+                // Only players who hit her during the fight and are still close.
+                for (ServerPlayer player : server.getPlayers(p -> attackers.contains(p.getUUID()) && p.distanceToSqr(this) < 96.0 * 96.0)) {
                     player.getAdvancements().award(advancement, "never");
                 }
             }
