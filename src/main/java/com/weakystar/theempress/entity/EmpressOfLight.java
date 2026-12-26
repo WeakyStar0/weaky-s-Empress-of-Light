@@ -170,6 +170,9 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private final Set<UUID> attackers = new HashSet<>();
     /** Tick each player was last hurt by a repeating hit (beams, spirals, contact). */
     private final Map<UUID, Integer> lastRepeatHit = new HashMap<>();
+    /** Players her attacks can hit, built once per game tick and shared by all her projectiles. */
+    private List<ServerPlayer> hittable = List.of();
+    private long hittableTick = Long.MIN_VALUE;
 
     private static final class LeashState {
         int outside;
@@ -398,6 +401,15 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         }
         lastRepeatHit.put(player.getUUID(), tickCount);
         return true;
+    }
+
+    /** Server only: valid targets in her dimension this game tick. */
+    public List<ServerPlayer> hittablePlayers() {
+        if (level() instanceof ServerLevel server && server.getGameTime() != hittableTick) {
+            hittableTick = server.getGameTime();
+            hittable = server.getPlayers(EmpressOfLight::isValidTarget);
+        }
+        return hittable;
     }
 
     // ---------------------------------------------------------------- tick

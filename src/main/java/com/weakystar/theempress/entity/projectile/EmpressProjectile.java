@@ -102,9 +102,7 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
     }
 
     protected Iterable<ServerPlayer> targets(EmpressOfLight owner) {
-        return owner.level() instanceof net.minecraft.server.level.ServerLevel server
-                ? server.getPlayers(EmpressOfLight::isValidTarget)
-                : java.util.List.of();
+        return owner.hittablePlayers();
     }
 
     /**
