@@ -108,12 +108,12 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
     }
 
     /**
-     * Hurts the player. With once=true each player is touched at most once by this projectile, counted even when
-     * the hurt call reports false (some mods apply the damage themselves and return false); otherwise normal hurt
-     * cooldown decides.
+     * Hurts the player. With once=true each player is touched at most once by this projectile; otherwise at most
+     * once every few ticks across all her repeating hits. Both count the touch even when the hurt call reports false
+     * (some mods apply the damage themselves and return false).
      */
     protected boolean hit(ServerPlayer player, EmpressOfLight owner, ResourceKey<DamageType> type, float damage, boolean once) {
-        if (once && !alreadyHit.add(player.getUUID())) {
+        if (once ? !alreadyHit.add(player.getUUID()) : !owner.readyForRepeatHit(player)) {
             return false;
         }
         return player.hurt(owner.damage(type, this), damage);

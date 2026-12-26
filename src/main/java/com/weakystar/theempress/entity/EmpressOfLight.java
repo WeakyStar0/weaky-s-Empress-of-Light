@@ -103,6 +103,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     /** How far from the target lance attacks start. */
     private static final double LANCE_DISTANCE = 11.0;
     private static final double WALL_SPACING = 2.2;
+    /** Beams, spirals and touching her hurt a player at most this often, whatever the hurt call reports. */
+    private static final int REPEAT_HIT_TICKS = 10;
     public static final int SECOND_WINDUP_TICKS = 10;
 
     private static final ResourceLocation FAE_FLAYER = ResourceLocation.fromNamespaceAndPath("confluence", "achievements/fae_flayer");
@@ -160,6 +162,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     /** Players who hit her, by the tick they last did. */
     private final Map<UUID, Integer> lastHitBy = new HashMap<>();
     private final Map<UUID, LeashState> leashed = new HashMap<>();
+    /** Tick each player was last hurt by a repeating hit (beams, spirals, contact). */
+    private final Map<UUID, Integer> lastRepeatHit = new HashMap<>();
 
     private static final class LeashState {
         int outside;
@@ -374,6 +378,19 @@ public class EmpressOfLight extends Monster implements GeoEntity {
             }
         }
         return hurt;
+    }
+
+    /**
+     * For hits that keep touching (beams, spirals, contact): true at most once every {@link #REPEAT_HIT_TICKS} per
+     * player. Counted on touch, so mods whose hurt call returns false can't turn them into a hit every tick.
+     */
+    public boolean readyForRepeatHit(Player player) {
+        Integer last = lastRepeatHit.get(player.getUUID());
+        if (last != null && tickCount - last < REPEAT_HIT_TICKS) {
+            return false;
+        }
+        lastRepeatHit.put(player.getUUID(), tickCount);
+        return true;
     }
 
     // ---------------------------------------------------------------- tick
@@ -1067,6 +1084,7 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     /** Fighters who fly too far away get lance walls ahead of them, aimed back at them. */
     private void tickLeash() {
         lastHitBy.values().removeIf(tick -> tickCount - tick >= FIGHTER_TICKS);
+        lastRepeatHit.values().removeIf(tick -> tickCount - tick >= REPEAT_HIT_TICKS);
         if (!Config.LEASH.get()) {
             leashed.clear();
             return;
@@ -1127,7 +1145,9 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         // Her box is only her body; widened so the wings hurt too, like they look.
         List<Player> touching = level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(1.5, 0.25, 1.5), EmpressOfLight::isValidTarget);
         for (Player player : touching) {
-            player.hurt(damage(dashing ? EmpressDamage.DASH : EmpressDamage.CONTACT, this), attackDamage(dashing ? Hit.DASH : Hit.CONTACT));
+            if (readyForRepeatHit(player)) {
+                player.hurt(damage(dashing ? EmpressDamage.DASH : EmpressDamage.CONTACT, this), attackDamage(dashing ? Hit.DASH : Hit.CONTACT));
+            }
         }
     }
 
