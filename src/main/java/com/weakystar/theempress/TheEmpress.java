@@ -73,6 +73,7 @@ public class TheEmpress {
         ITEMS.register(modBus);
         SOUND_EVENTS.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modBus.addListener(this::registerAttributes);
         modBus.addListener(this::addToCreativeTabs);
         modBus.addListener(this::commonSetup);

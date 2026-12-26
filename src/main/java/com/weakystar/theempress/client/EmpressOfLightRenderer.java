@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.weakystar.theempress.ClientConfig;
 import com.weakystar.theempress.TheEmpress;
 import com.weakystar.theempress.entity.EmpressOfLight;
 import net.minecraft.client.Minecraft;
@@ -37,6 +38,10 @@ public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
     private static final int ORBIT_GHOSTS = 5;
     private static final float WINDUP_TURNS = 2.0F;
     private static final ResourceLocation GLOWMASK = ResourceLocation.fromNamespaceAndPath(TheEmpress.MODID, "textures/entity/empress_of_light_glowmask.png");
+    /** Phase 2: hair, skirt and tendrils are gray here so the rainbow tint shows fully. Shares the phase 1 glowmask. */
+    private static final ResourceLocation PHASE_TWO_TEXTURE = ResourceLocation.fromNamespaceAndPath(TheEmpress.MODID, "textures/entity/empress_of_light_phase2.png");
+    private static final int NIGHT_TINT = 0xA05AFF;
+    private static final int DAY_TINT = 0xFF6EC7;
 
     /** Faces of the model with at least one glowing pixel. The glow layer only draws these. */
     private final Set<GeoCube> glowCubes = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -44,6 +49,8 @@ public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
     private BakedGeoModel glowModel;
     private boolean glowKnown;
     private boolean glowPass;
+    /** RGB for the rainbow bones during the normal draw, or -1 when nothing is tinted. */
+    private int tint = -1;
 
     public EmpressOfLightRenderer(EntityRendererProvider.Context context) {
         super(context, new DefaultedEntityGeoModel<>(ResourceLocation.fromNamespaceAndPath(TheEmpress.MODID, "empress_of_light"), "head_look"));
@@ -75,7 +82,12 @@ public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
             return;
         }
         // Normal render first: it poses the bones for this frame, the afterimages reuse that pose.
-        super.render(entity, entityYaw, partialTick, poseStack, buffers, packedLight);
+        tint = entity.isPhaseTwo() ? rainbow(entity, partialTick) : -1;
+        try {
+            super.render(entity, entityYaw, partialTick, poseStack, buffers, packedLight);
+        } finally {
+            tint = -1;
+        }
 
         float age = entity.tickCount + partialTick;
         Vec3 here = Vfx.renderPos(entity, partialTick);
@@ -95,7 +107,7 @@ public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
 
         // Wind-up: copies circling her while she spins.
         if (entity.getVisual() == EmpressOfLight.VISUAL_WINDUP) {
-            float t = Mth.clamp((age - entity.windupStart) / EmpressOfLight.WINDUP_TICKS, 0.0F, 1.0F);
+            float t = Mth.clamp((age - entity.windupStart) / entity.windupTicks(), 0.0F, 1.0F);
             float radius = 3.0F * (1.0F - t * 0.7F);
             for (int i = 0; i < ORBIT_GHOSTS; i++) {
                 float angle = age * 0.35F + i * Mth.TWO_PI / ORBIT_GHOSTS;
@@ -103,6 +115,46 @@ public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
                 ghost(entity, model, type, poseStack, buffers, partialTick, offset, (float) i / ORBIT_GHOSTS + age * 0.02F, 0.25F + 0.3F * t);
             }
         }
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(EmpressOfLight entity) {
+        return entity.isPhaseTwo() ? PHASE_TWO_TEXTURE : super.getTextureLocation(entity);
+    }
+
+    @Override
+    public void preRender(PoseStack poseStack, EmpressOfLight entity, BakedGeoModel model, MultiBufferSource buffers, VertexConsumer buffer,
+                          boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+        // The tendrils only exist in phase 2.
+        model.getBone("tendrils").ifPresent(bone -> bone.setHidden(!entity.isPhaseTwo()));
+        super.preRender(poseStack, entity, model, buffers, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+    }
+
+    @Override
+    public void renderRecursively(PoseStack poseStack, EmpressOfLight entity, GeoBone bone, RenderType renderType, MultiBufferSource buffers,
+                                  VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+        // Set, not multiplied: child bones get this colour passed down and would otherwise be tinted twice.
+        if (tint != -1 && !glowPass && isTinted(bone.getName())) {
+            colour = (colour & 0xFF000000) | tint;
+        }
+        super.renderRecursively(poseStack, entity, bone, renderType, buffers, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+    }
+
+    private static boolean isTinted(String name) {
+        return name.startsWith("hair_") || name.startsWith("skirt_") || name.startsWith("tendril_");
+    }
+
+    /** Cycling rainbow, leaning toward purple at night and pink when she is enraged. */
+    private static int rainbow(EmpressOfLight entity, float partialTick) {
+        float cycle = (float) (ClientConfig.RAINBOW_SECONDS.get() * 20.0);
+        float hue = ((entity.tickCount + partialTick) / cycle) % 1.0F;
+        int rgb = Mth.hsvToRgb(hue, ClientConfig.RAINBOW_SATURATION.get().floatValue(), 1.0F);
+        int lean = entity.isEnraged() ? DAY_TINT : NIGHT_TINT;
+        float k = ClientConfig.FORM_TINT.get().floatValue();
+        int r = Mth.lerpInt(k, FastColor.ARGB32.red(rgb), FastColor.ARGB32.red(lean));
+        int g = Mth.lerpInt(k, FastColor.ARGB32.green(rgb), FastColor.ARGB32.green(lean));
+        int b = Mth.lerpInt(k, FastColor.ARGB32.blue(rgb), FastColor.ARGB32.blue(lean));
+        return r << 16 | g << 8 | b;
     }
 
     @Override
@@ -191,7 +243,7 @@ public class EmpressOfLightRenderer extends GeoEntityRenderer<EmpressOfLight> {
         super.applyRotations(entity, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
         if (entity.getVisual() == EmpressOfLight.VISUAL_WINDUP) {
             // Eased spin that starts and ends facing forward.
-            float t = Mth.clamp((entity.tickCount + partialTick - entity.windupStart) / EmpressOfLight.WINDUP_TICKS, 0.0F, 1.0F);
+            float t = Mth.clamp((entity.tickCount + partialTick - entity.windupStart) / entity.windupTicks(), 0.0F, 1.0F);
             float eased = t * t * (3.0F - 2.0F * t);
             poseStack.mulPose(Axis.YP.rotationDegrees(eased * 360.0F * WINDUP_TURNS));
         }
