@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 
 /** Her own boss bar: a frame that changes in phase 2 and a fill that drains from right to left. */
@@ -37,6 +38,12 @@ public final class EmpressBossBar {
         return ResourceLocation.fromNamespaceAndPath(TheEmpress.MODID, "textures/gui/boss_bar/" + name + ".png");
     }
 
+    /** Leaving a world doesn't remove its entities one by one, so drop them here or the old world stays in memory. */
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        EmpressOfLight.CLIENT_BOSS_BARS.clear();
+    }
+
     @SubscribeEvent
     public static void onBossBar(CustomizeGuiOverlayEvent.BossEventProgress event) {
         if (!ClientConfig.CUSTOM_BOSS_BAR.get()) {
@@ -44,7 +51,11 @@ public final class EmpressBossBar {
         }
         LerpingBossEvent bar = event.getBossEvent();
         EmpressOfLight empress = EmpressOfLight.CLIENT_BOSS_BARS.get(bar.getId());
-        if (empress == null || empress.isRemoved()) {
+        if (empress == null) {
+            return;
+        }
+        if (empress.isRemoved() || empress.level() != Minecraft.getInstance().level) {
+            EmpressOfLight.CLIENT_BOSS_BARS.remove(bar.getId());
             return;
         }
         GuiGraphics graphics = event.getGuiGraphics();
