@@ -105,6 +105,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private static final double WALL_SPACING = 2.2;
     /** Beams, spirals and touching her hurt a player at most this often, whatever the hurt call reports. */
     private static final int REPEAT_HIT_TICKS = 10;
+    /** How far she can reappear ahead of a fast flyer after the phase change. */
+    private static final double REAPPEAR_MAX_LEAD = 12.0;
     public static final int SECOND_WINDUP_TICKS = 10;
 
     private static final ResourceLocation FAE_FLAYER = ResourceLocation.fromNamespaceAndPath("confluence", "achievements/fae_flayer");
@@ -1168,9 +1170,13 @@ public class EmpressOfLight extends Monster implements GeoEntity {
             setInvisible(true);
         }
         if (modeTicks == 40) {
-            // Reappear above where the target is heading.
+            // Reappear above where the target is heading, but not so far ahead that it could be unloaded ground.
+            Vec3 lead = targetVelocity.scale(20.0);
+            if (lead.length() > REAPPEAR_MAX_LEAD) {
+                lead = lead.normalize().scale(REAPPEAR_MAX_LEAD);
+            }
             Vec3 where = target != null
-                    ? target.position().add(targetVelocity.scale(20.0)).add(0, HOVER_HEIGHT, 0)
+                    ? target.position().add(lead).add(0, HOVER_HEIGHT, 0)
                     : position();
             teleportTo(where.x, where.y, where.z);
             setInvisible(false);
