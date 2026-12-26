@@ -38,7 +38,7 @@ public class EverlastingRainbowRenderer extends EntityRenderer<EverlastingRainbo
                 float k = (float) i / TRAIL_STEPS;
                 points.add(rainbow.at(age - i * (float) EverlastingRainbow.TRAIL_TICKS / TRAIL_STEPS).subtract(here));
                 widths[i] = EverlastingRainbow.TRAIL_WIDTH * size * (1.0F - k * 0.8F);
-                colors[i] = Vfx.color(hue + k * 0.6F, 0.85F, (1.0F - k) * 0.8F * fade);
+                colors[i] = Vfx.color(rainbow.isEnraged() ? hue : hue + k * 0.6F, 0.85F, (1.0F - k) * 0.8F * fade);
             }
             Vfx.ribbon(poseStack, Vfx.buffer(buffers, Vfx.TRAIL), points, widths, colors, Vfx.camera().subtract(here));
         }

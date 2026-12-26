@@ -181,7 +181,7 @@ public final class DevTest {
     @SubscribeEvent
     public static void onHurt(LivingIncomingDamageEvent event) {
         if (event.getEntity() instanceof ServerPlayer p && MOCKS.contains(p)) {
-            HURT.putIfAbsent(event.getSource().getMsgId(), String.format("%.1f", event.getAmount()));
+            HURT.putIfAbsent(event.getSource().typeHolder().getRegisteredName(), String.format("%.1f", event.getAmount()));
         }
     }
 

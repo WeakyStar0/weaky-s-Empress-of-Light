@@ -28,6 +28,9 @@ import java.util.UUID;
 public abstract class EmpressProjectile extends Entity implements IEntityWithComplexSpawn {
     protected int ownerId = -1;
     protected float hue;
+    /** Fired while she was enraged: drawn bright yellow instead of rainbow. */
+    protected boolean enraged;
+    private static final float ENRAGED_HUE = 0.15F;
     protected int life = 100;
     /** Drawn size and hit size multiplier, from the config when fired. */
     protected float size = 1.0F;
@@ -42,6 +45,7 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
     public void setup(EmpressOfLight owner, float hue, int life) {
         this.ownerId = owner.getId();
         this.hue = hue;
+        this.enraged = owner.isEnraged();
         this.life = life;
         this.size = Config.HITBOX_SCALE.get().floatValue();
     }
@@ -51,7 +55,11 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
     }
 
     public float getHue() {
-        return hue;
+        return enraged ? ENRAGED_HUE : hue;
+    }
+
+    public boolean isEnraged() {
+        return enraged;
     }
 
     public int getLife() {
@@ -122,6 +130,7 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
         buf.writeFloat(hue);
         buf.writeVarInt(life);
         buf.writeFloat(size);
+        buf.writeBoolean(enraged);
         writeExtra(buf);
     }
 
@@ -131,6 +140,7 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
         hue = buf.readFloat();
         life = buf.readVarInt();
         size = buf.readFloat();
+        enraged = buf.readBoolean();
         readExtra(buf);
     }
 

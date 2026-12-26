@@ -48,6 +48,7 @@ import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
@@ -56,6 +57,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -66,10 +68,17 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.empress_of_light.idle");
     private static final RawAnimation BATTLE = RawAnimation.begin().thenLoop("animation.empress_of_light.battle");
     private static final RawAnimation DEATH = RawAnimation.begin().thenPlayAndHold("animation.empress_of_light.death");
+    private static final RawAnimation DASH_WINDUP = RawAnimation.begin().thenPlayAndHold("animation.empress_of_light.dash_windup");
+    private static final RawAnimation TENDRILS = RawAnimation.begin().thenLoop("animation.empress_of_light.tendrils");
 
     private static final EntityDataAccessor<Boolean> FIGHTING = SynchedEntityData.defineId(EmpressOfLight.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Byte> VISUAL = SynchedEntityData.defineId(EmpressOfLight.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> PHASE_TWO = SynchedEntityData.defineId(EmpressOfLight.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> ENRAGED = SynchedEntityData.defineId(EmpressOfLight.class, EntityDataSerializers.BOOLEAN);
+    /** Id of her server boss bar, so the client can tell which bar on screen is hers. */
+    private static final EntityDataAccessor<Optional<UUID>> BOSS_BAR = SynchedEntityData.defineId(EmpressOfLight.class, EntityDataSerializers.OPTIONAL_UUID);
+    /** Client only: Empresses by boss bar id, for drawing her custom bar. */
+    public static final Map<UUID, EmpressOfLight> CLIENT_BOSS_BARS = new HashMap<>();
 
     public static final byte VISUAL_NONE = 0;
     public static final byte VISUAL_WINDUP = 1;
@@ -94,7 +103,7 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     /** How far from the target lance attacks start. */
     private static final double LANCE_DISTANCE = 11.0;
     private static final double WALL_SPACING = 2.2;
-    private static final int SECOND_WINDUP_TICKS = 10;
+    public static final int SECOND_WINDUP_TICKS = 10;
 
     private static final ResourceLocation FAE_FLAYER = ResourceLocation.fromNamespaceAndPath("confluence", "achievements/fae_flayer");
     private static final ResourceKey<LootTable> CONFLUENCE_LOOT = lootKey("compat/confluence/empress_of_light");
@@ -164,6 +173,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     public final Deque<Ghost> ghosts = new ArrayDeque<>();
     /** Client only: tick the current dash wind-up started on. */
     public int windupStart;
+    /** Client only: the current wind-up is the quick second dash of phase 2. */
+    private boolean windupFast;
     private byte lastVisual = VISUAL_NONE;
 
     public record Ghost(Vec3 pos, float bodyYaw, int tick) {
@@ -173,6 +184,9 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         super(type, level);
         noPhysics = true;
         xpReward = 100;
+        if (!level.isClientSide()) {
+            entityData.set(BOSS_BAR, Optional.of(bossEvent.getId()));
+        }
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -194,6 +208,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         builder.define(FIGHTING, false);
         builder.define(VISUAL, VISUAL_NONE);
         builder.define(PHASE_TWO, false);
+        builder.define(ENRAGED, false);
+        builder.define(BOSS_BAR, Optional.empty());
     }
 
     // ---------------------------------------------------------------- basics
@@ -301,7 +317,22 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         return Config.tierFor(level().getDifficulty());
     }
 
+    /** On the client this is what the server last sent, so the look always matches her damage. */
+    public boolean isEnraged() {
+        if (level().isClientSide()) {
+            return entityData.get(ENRAGED);
+        }
+        return switch (Config.ENRAGE.get()) {
+            case ALWAYS -> true;
+            case NEVER -> false;
+            case DAYTIME -> level().isDay();
+        };
+    }
+
     public float attackDamage(Hit hit) {
+        if (isEnraged() && Config.ENRAGE_ONE_SHOT.get()) {
+            return hit == Hit.CONTACT || hit == Hit.DASH ? 9999.0F : 19998.0F;
+        }
         Config.TierValues values = Config.values(currentTier());
         Config.PhaseDamage d = isPhaseTwo() ? values.phase2() : values.phase1();
         double damage = switch (hit) {
@@ -316,7 +347,7 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     }
 
     public DamageSource damage(ResourceKey<DamageType> type, Entity direct) {
-        return EmpressDamage.source(level(), type, direct, this);
+        return EmpressDamage.source(level(), isEnraged() ? EmpressDamage.enraged(type) : type, direct, this);
     }
 
     @Override
@@ -352,9 +383,12 @@ public class EmpressOfLight extends Monster implements GeoEntity {
         noPhysics = true;
         super.tick();
         if (level().isClientSide()) {
+            entityData.get(BOSS_BAR).ifPresent(id -> CLIENT_BOSS_BARS.put(id, this));
             byte visual = getVisual();
             if (visual == VISUAL_WINDUP && lastVisual != VISUAL_WINDUP) {
                 windupStart = tickCount;
+                // Only the phase 2 second dash winds up straight out of a dash.
+                windupFast = lastVisual == VISUAL_DASH;
             }
             lastVisual = visual;
             // One afterimage every other tick: the trail looks the same and costs half as much to draw.
@@ -364,7 +398,14 @@ public class EmpressOfLight extends Monster implements GeoEntity {
             while (!ghosts.isEmpty() && tickCount - ghosts.peekLast().tick() > GHOST_TICKS) {
                 ghosts.removeLast();
             }
+        } else {
+            entityData.set(ENRAGED, isEnraged());
         }
+    }
+
+    /** Client only: length of the current wind-up in ticks. */
+    public int windupTicks() {
+        return windupFast ? SECOND_WINDUP_TICKS : WINDUP_TICKS;
     }
 
     @Override
@@ -1113,11 +1154,12 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                     : position();
             teleportTo(where.x, where.y, where.z);
             setInvisible(false);
+            // She comes back already transformed: tendrils and phase 2 colors.
+            entityData.set(PHASE_TWO, true);
             shout(TheEmpress.SOUND_SPAWN.get());
             burst(80);
         }
         if (modeTicks >= TRANSITION_TICKS) {
-            entityData.set(PHASE_TWO, true);
             applyArmor();
             patternIndex = 0;
             setMode(Mode.INTERVAL);
@@ -1209,6 +1251,12 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     // ---------------------------------------------------------------- boss bar
 
     @Override
+    public void onClientRemoval() {
+        super.onClientRemoval();
+        CLIENT_BOSS_BARS.values().remove(this);
+    }
+
+    @Override
     public void startSeenByPlayer(ServerPlayer player) {
         super.startSeenByPlayer(player);
         bossEvent.addPlayer(player);
@@ -1258,10 +1306,19 @@ public class EmpressOfLight extends Monster implements GeoEntity {
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 5, state -> {
             if (isDeadOrDying()) {
+                state.getController().setAnimationSpeed(1.0);
                 return state.setAndContinue(DEATH);
             }
+            if (getVisual() == VISUAL_WINDUP) {
+                state.getController().setAnimationSpeed((double) WINDUP_TICKS / windupTicks());
+                return state.setAndContinue(DASH_WINDUP);
+            }
+            state.getController().setAnimationSpeed(1.0);
             return state.setAndContinue(isFighting() ? BATTLE : IDLE);
         }));
+        // Only moves the tendril bones, so it runs alongside every body animation.
+        controllers.add(new AnimationController<>(this, "tendrils", 0, state ->
+                isPhaseTwo() ? state.setAndContinue(TENDRILS) : PlayState.STOP));
     }
 
     @Override

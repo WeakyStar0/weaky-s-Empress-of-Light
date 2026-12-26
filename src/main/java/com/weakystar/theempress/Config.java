@@ -31,8 +31,13 @@ public class Config {
     public static final ModConfigSpec.BooleanValue LEASH;
     public static final ModConfigSpec.DoubleValue LEASH_RADIUS;
 
+    public static final ModConfigSpec.EnumValue<Enrage> ENRAGE;
+    public static final ModConfigSpec.BooleanValue ENRAGE_ONE_SHOT;
+
     public static final ModConfigSpec.BooleanValue TERRAPRISMA_ALWAYS;
     public static final ModConfigSpec.BooleanValue FAE_FLAYER;
+
+    public enum Enrage { DAYTIME, ALWAYS, NEVER }
 
     public record PhaseDamage(ModConfigSpec.DoubleValue contact, ModConfigSpec.DoubleValue dash,
                               ModConfigSpec.DoubleValue prismaticBolt, ModConfigSpec.DoubleValue sunDance,
@@ -71,10 +76,10 @@ public class Config {
         b.pop();
 
         b.push("armor");
-        PHASE1_ARMOR = b.defineInRange("phase1Armor", 22.0, 0.0, 1024.0);
-        PHASE1_TOUGHNESS = b.defineInRange("phase1Toughness", 9.0, 0.0, 1024.0);
-        PHASE2_ARMOR = b.defineInRange("phase2Armor", 27.0, 0.0, 1024.0);
-        PHASE2_TOUGHNESS = b.defineInRange("phase2Toughness", 11.0, 0.0, 1024.0);
+        PHASE1_ARMOR = b.defineInRange("phase1Armor", 17.0, 0.0, 1024.0);
+        PHASE1_TOUGHNESS = b.defineInRange("phase1Toughness", 7.0, 0.0, 1024.0);
+        PHASE2_ARMOR = b.defineInRange("phase2Armor", 22.0, 0.0, 1024.0);
+        PHASE2_TOUGHNESS = b.defineInRange("phase2Toughness", 9.0, 0.0, 1024.0);
         b.pop();
 
         b.push("behavior");
@@ -100,6 +105,13 @@ public class Config {
         LEASH = b.define("enabled", true);
         LEASH_RADIUS = b.comment("Distance from her (blocks) where the lance walls start.")
                 .defineInRange("radius", 32.0, 8.0, 256.0);
+        b.pop();
+
+        b.comment("Enraged she deals true damage (ignores armor, Protection and Resistance) and her attacks turn yellow.",
+                "DAYTIME: enraged while it is day, calm again at night, like in Terraria. ALWAYS or NEVER ignore the time.").push("enrage");
+        ENRAGE = b.defineEnum("mode", Enrage.DAYTIME);
+        ENRAGE_ONE_SHOT = b.comment("Enraged attacks deal Terraria's daytime damage (9999 contact and dash, 19998 projectiles), killing in one hit.")
+                .define("oneShot", false);
         b.pop();
 
         b.comment("Only used when Confluence is installed.").push("confluence");
