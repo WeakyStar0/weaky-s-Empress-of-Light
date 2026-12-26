@@ -846,7 +846,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                 Vec3 sideways = target.getLookAngle().cross(UP);
                 sideways = sideways.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : sideways.normalize();
                 Vec3 point = target.getEyePosition().add(sideways.scale(random.nextBoolean() ? 11.0 : -11.0)).add(jitter(3.0));
-                spawnLance(point, lanceAim(target, point, i, 2.4).subtract(point), lanceTelegraph(), scaledSpeed(2.4), 30, random.nextFloat(), i == 0);
+                double speed = scaledSpeed(2.4);
+                spawnLance(point, lanceAim(target, point, i, speed).subtract(point), lanceTelegraph(), speed, 30, random.nextFloat(), i == 0);
             }
         }
         return stageTicks >= 180;
