@@ -1,5 +1,6 @@
 package com.weakystar.theempress.entity.projectile;
 
+import com.weakystar.theempress.Config;
 import com.weakystar.theempress.entity.EmpressDamage;
 import com.weakystar.theempress.entity.EmpressOfLight;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -7,13 +8,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** Flies out, slows down, then homes in on its target. Tracking is loose on purpose: sharp turns dodge it. */
+/**
+ * Flies out, slows down, then homes in on its target. Tracking is loose on purpose: sharp turns dodge it.
+ * Disappears the moment it touches a player, and on hitting a block unless the config lets it fly through.
+ */
 public class PrismaticBolt extends EmpressProjectile {
     private static final double SLOWDOWN = 0.88;
     /** Hit radius at size 1, matching the spinning streak and the crystal as drawn. */
@@ -56,7 +62,15 @@ public class PrismaticBolt extends EmpressProjectile {
                 velocity = velocity.add(desired.subtract(velocity).scale(turn));
             }
         }
-        setPos(position().add(velocity));
+        Vec3 from = position();
+        Vec3 to = from.add(velocity);
+        // Server only: the removal reaches clients, and their config may differ.
+        if (!level().isClientSide() && !Config.BOLTS_THROUGH_WALLS.get()
+                && level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS) {
+            discard();
+            return;
+        }
+        setPos(to);
         if (level().isClientSide()) {
             trail.addFirst(position());
             while (trail.size() > 8) {
@@ -69,8 +83,9 @@ public class PrismaticBolt extends EmpressProjectile {
     protected void hurtPlayers(EmpressOfLight owner) {
         Vec3 from = new Vec3(xo, yo, zo);
         for (ServerPlayer player : targets(owner)) {
-            if (touches(player, from, position(), RADIUS * size)
-                    && hit(player, owner, EmpressDamage.PRISMATIC_BOLT, owner.attackDamage(EmpressOfLight.Hit.PRISMATIC_BOLT), true)) {
+            // Gone on touch even if the hit didn't land (hurt cooldown, shield), so it can't sit inside the player.
+            if (touches(player, from, position(), RADIUS * size)) {
+                hit(player, owner, EmpressDamage.PRISMATIC_BOLT, owner.attackDamage(EmpressOfLight.Hit.PRISMATIC_BOLT), true);
                 discard();
                 return;
             }

@@ -22,6 +22,7 @@ public class Config {
 
     public static final ModConfigSpec.DoubleValue LEAVE_DISTANCE;
     public static final ModConfigSpec.DoubleValue LEAVE_SECONDS;
+    public static final ModConfigSpec.BooleanValue BOLTS_THROUGH_WALLS;
 
     public static final ModConfigSpec.DoubleValue HITBOX_SCALE;
     public static final ModConfigSpec.DoubleValue TELEGRAPH_SCALE;
@@ -87,6 +88,8 @@ public class Config {
                 .defineInRange("leaveDistance", 96.0, 16.0, 512.0);
         LEAVE_SECONDS = b.comment("...for this long, or when every player is dead.")
                 .defineInRange("leaveSeconds", 10.0, 0.0, 600.0);
+        BOLTS_THROUGH_WALLS = b.comment("Prismatic Bolts fly through blocks, like in Terraria. When false they disappear on hitting a block.")
+                .define("boltsThroughWalls", true);
         b.pop();
 
         b.comment("Knobs for making the fight easier or harder. 1.0 = default.").push("tuning");

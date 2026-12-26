@@ -7,7 +7,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -85,7 +84,7 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
             return;
         }
         move(tickCount);
-        if (!level().isClientSide()) {
+        if (!level().isClientSide() && !isRemoved()) {
             hurtPlayers(getOwner());
         }
     }
@@ -109,19 +108,15 @@ public abstract class EmpressProjectile extends Entity implements IEntityWithCom
     }
 
     /**
-     * Hurts the player. With once=true each player is hit at most once by this projectile;
-     * otherwise normal hurt cooldown decides.
+     * Hurts the player. With once=true each player is touched at most once by this projectile, counted even when
+     * the hurt call reports false (some mods apply the damage themselves and return false); otherwise normal hurt
+     * cooldown decides.
      */
     protected boolean hit(ServerPlayer player, EmpressOfLight owner, ResourceKey<DamageType> type, float damage, boolean once) {
-        if (once && alreadyHit.contains(player.getUUID())) {
+        if (once && !alreadyHit.add(player.getUUID())) {
             return false;
         }
-        DamageSource source = owner.damage(type, this);
-        boolean hurt = player.hurt(source, damage);
-        if (hurt && once) {
-            alreadyHit.add(player.getUUID());
-        }
-        return hurt;
+        return player.hurt(owner.damage(type, this), damage);
     }
 
     @Override
