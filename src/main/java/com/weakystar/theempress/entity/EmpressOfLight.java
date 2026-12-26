@@ -204,8 +204,8 @@ public class EmpressOfLight extends Monster implements GeoEntity {
                 .add(Attributes.MAX_HEALTH, 1000.0)
                 .add(Attributes.FOLLOW_RANGE, 128.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
-                .add(Attributes.ARMOR, 22.0)
-                .add(Attributes.ARMOR_TOUGHNESS, 9.0);
+                .add(Attributes.ARMOR, 17.0)
+                .add(Attributes.ARMOR_TOUGHNESS, 7.0);
     }
 
     private static ResourceKey<LootTable> lootKey(String path) {
